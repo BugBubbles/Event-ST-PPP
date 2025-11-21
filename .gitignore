@@ -2,3 +2,4 @@
 *.prof
 *.json
 **/__pycache__/
+**output

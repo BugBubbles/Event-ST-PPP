@@ -25,13 +25,9 @@ class Evaluator(object):
                 f.write(jobject)
     
     def get_gt(self):
-        name = self.dataset
-        print("Please select the ground-truth file, for DAVIS_240C dataset is imu.txt.")
-        gt_filename = selectFilename("Please select the ground-truth file, e.g. imu.txt for DAVIS_240C.")
-        if not gt_filename:
-            exit()
+        gt_filename = self.dataset
         cam_vel = []
-        if name == 'DAVIS_240C':
+        if 'DAVIS_240C' in gt_filename.upper():
             imu_data = np.loadtxt(gt_filename)
             for cam_info in imu_data:
                 temp = np.array(

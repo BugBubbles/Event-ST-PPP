@@ -2,6 +2,9 @@ from Estimators.PPPAngularVelocityEstimator import PPPAngularVelocityEstimator
 from Estimators.PPPLinearVelocityEstimator import PPPLinearVelocityEstimator
 from Estimators.CMaxAngularVelocityEstimator import CMaxAngularVelocityEstimator
 from Estimators.CMaxLinearVelocityEstimator import CMaxLinearVelocityEstimator
+from Estimators.InCMaxEstimator import InCMaxVelocityEstimator
+from Estimators.MapVelocityEstimator import MapVelocityEstimator
+from Estimators.EMVelocityEstimator import EMVelocityEstimator
 
 class EstimatorFactory(object):
     def __init__(self, method, transformation, dataset, dataset_path, sequence, Ne, overlap=0, fixed_size = True, padding = 100,
@@ -28,7 +31,25 @@ class EstimatorFactory(object):
             else:
                 print("The transformation is not supported, please read help")
                 exit()
-        
+
+        elif method == "se-cmax":
+            if transformation == "rot":
+                print("Using method: Contrast maximization for angular velocity estimation")
+                self.VE = InCMaxVelocityEstimator(dataset=dataset, dataset_path=dataset_path, sequence=sequence, Ne=Ne, overlap=0, fixed_size=True, padding=100, lr=lr, lr_step=iters, iters=iters)
+            # elif transformation == "trans":
+            #     print("Using method: Contrast maximization for linear velocity estimation")
+            #     self.VE = CMaxLinearVelocityEstimator(dataset=dataset, dataset_path=dataset_path, sequence=sequence, Ne=Ne, overlap=0, fixed_size=True, padding=100, lr=lr, lr_step=iters, iters=iters)
+            else:
+                print("The transformation is not supported, please read help")
+                exit()
+        elif method == "map":
+            if transformation == "rot":
+                print("Using method: Contrast maximization for angular velocity estimation")
+                self.VE = MapVelocityEstimator(dataset=dataset, dataset_path=dataset_path, sequence=sequence, Ne=Ne, overlap=0, fixed_size=True, padding=100, lr=lr, lr_step=iters, iters=iters)
+        elif method == "em":
+            if transformation == "rot":
+                print("Using method: Contrast maximization for angular velocity estimation")
+                self.VE = EMVelocityEstimator(dataset=dataset, dataset_path=dataset_path, sequence=sequence, Ne=Ne, overlap=0, fixed_size=True, padding=100, lr=lr, lr_step=iters, iters=iters)
         else:
             print("The method is not supported, please read help")
             exit()

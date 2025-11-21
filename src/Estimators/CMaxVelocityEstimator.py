@@ -25,11 +25,24 @@ class CMaxVelocityEstimator(VelocityEstimator):
     def loss_func(self, x, events_batch, *args) -> torch.float32:     
         warped_events_batch = self.warp_event(x, events_batch)   
         frame = self.events2frame(warped_events_batch, fixed_size = self.fixed_size, padding = self.padding)
+        f = frame.clone()
         frame = torch.sum(frame, dim=0)
         frame = torch.unsqueeze(frame, 0)
         frame = convGaussianFilter(frame)
         loss, _ = self.variance(frame)
-        return loss
+        unfolded_0 = torch.nn.functional.unfold(f[0, None].unsqueeze(0), kernel_size=3, padding=1)
+        unfolded_1 = torch.nn.functional.unfold(f[1, None].unsqueeze(0), kernel_size=3, padding=1)
+        # 每个像素与其8邻域其他像素差值之和
+        cnt_pixels = unfolded_0.size(1)
+        center_pixels = torch.cat([unfolded_0[:, cnt_pixels // 2], unfolded_1[:, cnt_pixels // 2]], dim=0)
+        neighbor_pixels = torch.cat((unfolded_0[:, : cnt_pixels // 2], unfolded_0[:, cnt_pixels // 2 + 1:], 
+                                     unfolded_1[:, : cnt_pixels // 2], unfolded_1[:, cnt_pixels // 2 + 1:]), 
+                                     dim=1).view(2, cnt_pixels - 1, -1)
+        # 高斯平滑项
+        regular = (neighbor_pixels - center_pixels.unsqueeze(1)).pow(2).sum(1)[center_pixels.ne(0)].mean()
+        # 指数分布平滑项
+        # regular = (neighbor_pixels - center_pixels.unsqueeze(1)).abs().sum(1)[center_pixels.ne(0)].mean()
+        return loss + 0.0001 * regular
 
     def calResult(self, events_batch, para, *args, warp = True, cal_loss = True, fixed_size = False, padding = 0):
         device = events_batch.device

@@ -15,7 +15,7 @@ if __name__ == '__main__':
     parser.add_argument('-b', '--beta', default=1.59, help="'beta' of gamma prior, default as 1.59")
     parser.add_argument('-l', '--lr', default=0.05, help="Learning rate of optimization, defualt as 0.05")
     parser.add_argument('-i', '--iter', default=250, help="Maximum number of iterations, default as 250")
-    parser.add_argument('-m', '--method', default='st-ppp', help="The name of method, can be selected from ['st-ppp', 'cmax'], default as 'st-ppp'")
+    parser.add_argument('-m', '--method', default='st-ppp', help="The name of method, can be selected from ['st-ppp', 'cmax', 'se-cmax', 'map', 'em'], default as 'st-ppp'")
     parser.add_argument('-t', '--transformation', default='rot', help="The type of transformation, can be selected from ['rot', 'trans'], default as 'rot'")
     parser.add_argument('-f', '--figure', action='store_true', default=False, help="Save figures or not, default as False, use '-f' to set the flag")
 
