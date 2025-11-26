@@ -154,15 +154,81 @@ class MapVelocityEstimator(Estimator):
     
     def loss_func(self, x, events_batch, *args):
         warped_events_batch = self.warp_event(x, events_batch)
-        frame = self.events2frame(warped_events_batch, fixed_size = self.fixed_size, padding = self.padding)
-        frame = convGaussianFilter(frame)
+        device = warped_events_batch.device
+
+        # # 计算像素相关性惩罚项
+        # warped_events_batch_np = warped_events_batch.detach().cpu().numpy()
+        # # 不分极性处理
+        # neighbors_list = self.find_static_event_neighbors(warped_events_batch_np
+        # , k_neighbors=4, radius=None)
+        # # --- 预处理邻居索引对到GPU Tensor ---
+        # source_indices = []
+        # target_indices = []
+        # for k, neighbors_of_k in enumerate(neighbors_list):
+        #     for j in neighbors_of_k:
+        #         if k < j: # 确保每对只处理一次
+        #             source_indices.append(k)
+        #             target_indices.append(j)
+
+        # if source_indices:
+        #     neighbor_indices_tensor = torch.tensor([source_indices, target_indices], dtype=torch.long, device=device)
+        # else:
+        #     neighbor_indices_tensor = torch.empty((2, 0), dtype=torch.long, device=device)
+        # regularization_loss = self.event_distance_smooth_loss(warped_events_batch[:,1:3], neighbor_indices_tensor)
+
+        # # 分极性处理
+        # pos_warped_events_batch = warped_events_batch_np[warped_events_batch_np[:, 3] == 1]
+        # pos_weight = len(pos_warped_events_batch) / warped_events_batch.shape[0]
+        # pos_neighbors_list = self.find_static_event_neighbors(pos_warped_events_batch, k_neighbors=4, radius=None)
+        # # --- 预处理邻居索引对到GPU Tensor ---
+        # pos_source_indices = []
+        # pos_target_indices = []
+        # for k, neighbors_of_k in enumerate(pos_neighbors_list):
+        #     for j in neighbors_of_k:
+        #         if k < j: # 确保每对只处理一次
+        #             pos_source_indices.append(k)
+        #             pos_target_indices.append(j)
+
+        # if pos_source_indices:
+        #     pos_neighbor_indices_tensor = torch.tensor([pos_source_indices, pos_target_indices], dtype=torch.long, device=device)
+        # else:
+        #     pos_neighbor_indices_tensor = torch.empty((2, 0), dtype=torch.long, device=device)
+        
+        # pos_regularization_loss = self.event_distance_smooth_loss(torch.from_numpy(pos_warped_events_batch[:,1:3]).to(device), pos_neighbor_indices_tensor)
+
+        # neg_warped_events_batch = warped_events_batch_np[warped_events_batch_np[:, 3] == 0]
+        # neg_weight = 1- pos_weight
+        # neg_neighbors_list = self.find_static_event_neighbors(neg_warped_events_batch, k_neighbors=4, radius=None)
+        # # --- 预处理邻居索引对到GPU Tensor ---
+        # neg_source_indices = []
+        # neg_target_indices = []
+        # for k, neighbors_of_k in enumerate(neg_neighbors_list):
+        #     for j in neighbors_of_k:
+        #         if k < j: # 确保每对只处理一次
+        #             neg_source_indices.append(k)
+        #             neg_target_indices.append(j)
+
+        # if neg_source_indices:
+        #     neg_neighbor_indices_tensor = torch.tensor([neg_source_indices, neg_target_indices], dtype=torch.long, device=device)
+        # else:
+        #     neg_neighbor_indices_tensor = torch.empty((2, 0), dtype=torch.long, device=device)
+        
+        # neg_regularization_loss = self.event_distance_smooth_loss(torch.from_numpy(neg_warped_events_batch[:,1:3]).to(device), neg_neighbor_indices_tensor)
+        # regularization_loss = pos_weight * pos_regularization_loss + neg_weight * neg_regularization_loss
+
+
+        chunck_size = len(warped_events_batch) // 500
+        frame = self.events2frame_gaussain(warped_events_batch, chunck_size)
+        # frame = self.events2frame(warped_events_batch, fixed_size = self.fixed_size, padding = self.padding)
+        # frame = convGaussianFilter(frame)
+
         # MAP loss
         # loss_pos = -frame * log_lamb + log_lamb.exp() + frame.add(1).lgamma()
         # loss = loss_pos.sum() / frame.sum()
         # zero-inflated NB loss
         # loss = self.zero_NB(frame.abs(), *args)[0]
         # total variation loss
-        loss = self.loss_tv(frame.abs())
+        # loss = self.loss_tv(frame.abs())
         unfolded_0 = torch.nn.functional.unfold(frame[0, None].unsqueeze(0), kernel_size=3, padding=1)
         unfolded_1 = torch.nn.functional.unfold(frame[1, None].unsqueeze(0), kernel_size=3, padding=1)
         loss, _ = self.poisson(frame.abs(), *args)
@@ -175,8 +241,9 @@ class MapVelocityEstimator(Estimator):
         
         # self designed loss
         # loss = self.zero_fit(frame.abs(), l=1.5)[0]
-        regular = (neighbor_pixels - center_pixels.unsqueeze(1)).abs().sum(1)[center_pixels.ne(0)].mean()
-        return loss + 0.1 * regular
+        regularization_loss = (neighbor_pixels - center_pixels.unsqueeze(1)).abs().sum(1)[center_pixels.ne(0)].mean()
+        total_loss = loss + 0.1 * regularization_loss
+        return total_loss
     
     def zero_NB(self, iwe, *args):
         r, beta = torch.tensor(args)
